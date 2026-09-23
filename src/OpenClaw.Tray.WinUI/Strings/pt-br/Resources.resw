@@ -7206,4 +7206,18 @@ O binário wxc-exec não pôde ser localizado. {1} Se esta for uma build de dese
   <data name="Onboarding_Native_InProgress" xml:space="preserve"><value>Preparando o Gateway nativo para o assistente compartilhado. As perguntas sobre provedor e modelo aparecerão aqui no Companion.</value></data>
   <data name="Onboarding_Native_Cancelled" xml:space="preserve"><value>Configuração cancelada. Os dados já inseridos são mantidos no perfil nativo dedicado. Nenhum pacote Gateway foi removido.</value></data>
   <data name="Onboarding_Native_Configured" xml:space="preserve"><value>Configuração e integridade autenticada verificadas em {0}. Abra o Companion para iniciar o Gateway e concluir o pareamento nas configurações de conexão. Os recursos do Windows que você selecionou foram salvos.</value></data>
+  <data name="Chat_Code_Copy" xml:space="preserve"><value>Copiar código</value></data>
+  <data name="Chat_Code_Label" xml:space="preserve"><value>Bloco de código</value></data>
+  <data name="Chat_Model_Current" xml:space="preserve"><value>Modelo atual</value></data>
+  <data name="Chat_Model_Other" xml:space="preserve"><value>Outros modelos</value></data>
+  <data name="Chat_Model_NoMatches" xml:space="preserve"><value>Nenhum modelo correspondente</value></data>
+  <data name="Chat_Model_Search" xml:space="preserve"><value>Pesquisar modelos</value></data>
+  <data name="Chat_Attachment_Remove" xml:space="preserve"><value>Remover anexo</value></data>
+  <data name="Chat_Timeline_Loading" xml:space="preserve"><value>Carregando mensagens...</value></data>
+  <data name="Chat_Composer_QueuedCountSingle" xml:space="preserve"><value>1 mensagem na fila</value></data>
+  <data name="Chat_Copy_Copied" xml:space="preserve"><value>Copiado</value></data>
+  <data name="Chat_Copy_Failed" xml:space="preserve"><value>Falha ao copiar</value></data>
+  <data name="Chat_Composer_Effort_Title" xml:space="preserve"><value>Esforço</value></data>
+  <data name="Chat_Composer_Effort_Faster" xml:space="preserve"><value>Mais rápido</value></data>
+  <data name="Chat_Composer_Effort_Smarter" xml:space="preserve"><value>Mais detalhado</value></data>
 </root>

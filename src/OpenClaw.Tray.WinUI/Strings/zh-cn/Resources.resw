@@ -7152,4 +7152,18 @@
   <data name="Onboarding_Native_InProgress" xml:space="preserve"><value>正在为共享设置向导准备原生 Gateway。提供商和模型问题将在 Companion 中显示。</value></data>
   <data name="Onboarding_Native_Cancelled" xml:space="preserve"><value>设置已取消。已输入的配置保留在专用原生配置目录中。未删除任何 Gateway 包。</value></data>
   <data name="Onboarding_Native_Configured" xml:space="preserve"><value>已在 {0} 验证 Gateway 配置和经过身份验证的健康状态。打开 Companion 启动 Gateway，并在连接设置中完成设备配对。您选择的 Windows 功能已保存。</value></data>
+  <data name="Chat_Code_Copy" xml:space="preserve"><value>复制代码</value></data>
+  <data name="Chat_Code_Label" xml:space="preserve"><value>代码块</value></data>
+  <data name="Chat_Model_Current" xml:space="preserve"><value>当前模型</value></data>
+  <data name="Chat_Model_Other" xml:space="preserve"><value>其他模型</value></data>
+  <data name="Chat_Model_NoMatches" xml:space="preserve"><value>没有匹配的模型</value></data>
+  <data name="Chat_Model_Search" xml:space="preserve"><value>搜索模型</value></data>
+  <data name="Chat_Attachment_Remove" xml:space="preserve"><value>移除附件</value></data>
+  <data name="Chat_Timeline_Loading" xml:space="preserve"><value>正在加载消息...</value></data>
+  <data name="Chat_Composer_QueuedCountSingle" xml:space="preserve"><value>1 条排队消息</value></data>
+  <data name="Chat_Copy_Copied" xml:space="preserve"><value>已复制</value></data>
+  <data name="Chat_Copy_Failed" xml:space="preserve"><value>复制失败</value></data>
+  <data name="Chat_Composer_Effort_Title" xml:space="preserve"><value>推理强度</value></data>
+  <data name="Chat_Composer_Effort_Faster" xml:space="preserve"><value>更快</value></data>
+  <data name="Chat_Composer_Effort_Smarter" xml:space="preserve"><value>更深入</value></data>
 </root>

@@ -7153,4 +7153,18 @@ Het binaire bestand wxc-exec is niet gevonden. {1} Als dit een ontwikkelaarsbuil
   <data name="Onboarding_Native_InProgress" xml:space="preserve"><value>De native Gateway wordt voorbereid voor de gedeelde wizard. Vragen over de provider en het model verschijnen hier in Companion.</value></data>
   <data name="Onboarding_Native_Cancelled" xml:space="preserve"><value>Instelling geannuleerd. Ingevoerde configuratie blijft bewaard in het aparte native profiel. Er is geen Gateway-pakket verwijderd.</value></data>
   <data name="Onboarding_Native_Configured" xml:space="preserve"><value>Gateway-configuratie en geauthenticeerde gezondheid gecontroleerd op {0}. Open Companion om de Gateway te starten en het apparaat te koppelen in de verbindingsinstellingen. Uw geselecteerde Windows-functies zijn opgeslagen.</value></data>
+  <data name="Chat_Code_Copy" xml:space="preserve"><value>Code kopiëren</value></data>
+  <data name="Chat_Code_Label" xml:space="preserve"><value>Codeblok</value></data>
+  <data name="Chat_Model_Current" xml:space="preserve"><value>Huidig model</value></data>
+  <data name="Chat_Model_Other" xml:space="preserve"><value>Andere modellen</value></data>
+  <data name="Chat_Model_NoMatches" xml:space="preserve"><value>Geen overeenkomende modellen</value></data>
+  <data name="Chat_Model_Search" xml:space="preserve"><value>Modellen zoeken</value></data>
+  <data name="Chat_Attachment_Remove" xml:space="preserve"><value>Bijlage verwijderen</value></data>
+  <data name="Chat_Timeline_Loading" xml:space="preserve"><value>Berichten laden...</value></data>
+  <data name="Chat_Composer_QueuedCountSingle" xml:space="preserve"><value>1 bericht in wachtrij</value></data>
+  <data name="Chat_Copy_Copied" xml:space="preserve"><value>Gekopieerd</value></data>
+  <data name="Chat_Copy_Failed" xml:space="preserve"><value>Kopiëren mislukt</value></data>
+  <data name="Chat_Composer_Effort_Title" xml:space="preserve"><value>Denkinspanning</value></data>
+  <data name="Chat_Composer_Effort_Faster" xml:space="preserve"><value>Sneller</value></data>
+  <data name="Chat_Composer_Effort_Smarter" xml:space="preserve"><value>Grondiger</value></data>
 </root>

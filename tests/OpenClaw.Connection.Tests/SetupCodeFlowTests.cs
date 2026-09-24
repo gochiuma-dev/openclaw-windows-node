@@ -527,6 +527,114 @@ public class SetupCodeFlowTests : IDisposable
         }
     }
 
+    private static string EncodeSetupCode(string url, string bootstrapToken) =>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
+            $"{{\"url\":\"{url}\",\"bootstrapToken\":\"{bootstrapToken}\"}}"));
+
+    private static readonly IReadOnlyList<GatewayEdgeHeaderEdit> CloudflareEdits =
+    [
+        new(GatewayEdgeHeaders.CloudflareAccessClientIdHeader, "client-id.access"),
+        new(GatewayEdgeHeaders.CloudflareAccessClientSecretHeader, "client-secret"),
+    ];
+
+    [Fact]
+    public async Task ApplySetupCode_WithEdgeHeaders_StoresThemBeforeTheFirstConnectUsesThem()
+    {
+        var factory = new RecordingClientFactory();
+        using var manager = new GatewayConnectionManager(
+            new CredentialResolver(new FakeIdentityReader()), factory, _registry, NullLogger.Instance);
+
+        var result = await manager.ApplySetupCodeAsync(
+            EncodeSetupCode("wss://gateway.example.com", "boot-tok"),
+            sshTunnel: null,
+            CloudflareEdits);
+
+        Assert.Equal(SetupCodeOutcome.Success, result.Outcome);
+        var stored = _registry.GetActive()!.EdgeHeaders!;
+        Assert.Equal("client-id.access", stored[GatewayEdgeHeaders.CloudflareAccessClientIdHeader]);
+        Assert.Equal("client-secret", stored[GatewayEdgeHeaders.CloudflareAccessClientSecretHeader]);
+
+        // Behind an identity-aware proxy the bootstrap handshake itself needs the headers.
+        var call = Assert.Single(factory.Calls);
+        Assert.Equal("client-secret", call.Credential.EdgeHeaders[GatewayEdgeHeaders.CloudflareAccessClientSecretHeader]);
+    }
+
+    [Fact]
+    public async Task ApplySetupCode_WithoutEdits_KeepsTheHeadersAlreadyStoredForThatGateway()
+    {
+        _registry.AddOrUpdate(new GatewayRecord
+        {
+            Id = "gw-1",
+            Url = "wss://gateway.example.com",
+            EdgeHeaders = new Dictionary<string, string> { ["X-Proxy-Secret"] = "kept" },
+        });
+        var factory = new RecordingClientFactory();
+        using var manager = new GatewayConnectionManager(
+            new CredentialResolver(new FakeIdentityReader()), factory, _registry, NullLogger.Instance);
+
+        await manager.ApplySetupCodeAsync(EncodeSetupCode("wss://gateway.example.com", "boot-tok"));
+
+        Assert.Equal("kept", _registry.GetById("gw-1")!.EdgeHeaders!["X-Proxy-Secret"]);
+        Assert.Equal("kept", Assert.Single(factory.Calls).Credential.EdgeHeaders["X-Proxy-Secret"]);
+    }
+
+    [Fact]
+    public void EdgeHeaders_SurviveARegistryRoundTrip()
+    {
+        _registry.AddOrUpdate(new GatewayRecord
+        {
+            Id = "gw-1",
+            Url = "wss://gateway.example.com",
+            EdgeHeaders = new Dictionary<string, string> { [GatewayEdgeHeaders.CloudflareAccessClientIdHeader] = "id" },
+        });
+        _registry.Save();
+
+        var reloaded = new GatewayRegistry(_tempDir);
+        reloaded.Load();
+
+        Assert.Equal("id", reloaded.GetById("gw-1")!.EdgeHeaders![GatewayEdgeHeaders.CloudflareAccessClientIdHeader]);
+    }
+
+    [Fact]
+    public void PreserveAdvancedFields_KeepsEdgeHeadersOnlyBehindTheSameEdge()
+    {
+        var existing = new GatewayRecord
+        {
+            Id = "gw-1",
+            Url = "wss://gateway.example.com",
+            EdgeHeaders = new Dictionary<string, string> { ["X-Proxy-Secret"] = "secret" },
+        };
+
+        var renamed = new GatewayRecord { Id = "gw-1", Url = "wss://gateway.example.com/", FriendlyName = "Home" }
+            .PreserveAdvancedFields(existing);
+        var repointed = new GatewayRecord { Id = "gw-1", Url = "wss://other.example.com" }
+            .PreserveAdvancedFields(existing);
+        var cleared = new GatewayRecord { Id = "gw-1", Url = existing.Url, EdgeHeaders = GatewayEdgeHeaders.Empty }
+            .PreserveAdvancedFields(existing);
+
+        Assert.Equal("secret", renamed.EdgeHeaders!["X-Proxy-Secret"]);
+        // A repointed gateway must never inherit the old proxy's service token.
+        Assert.Null(repointed.EdgeHeaders);
+        Assert.Empty(cleared.EdgeHeaders!);
+    }
+
+    [Fact]
+    public void GatewayCredential_ToString_NeverPrintsTheTokenOrEdgeHeaderValues()
+    {
+        var credential = new GatewayCredential("shared-token-value", false, "shared") with
+        {
+            EdgeHeaders = GatewayEdgeHeaders.Sanitize(new Dictionary<string, string> { ["X-Proxy-Secret"] = "edge-value" }),
+            InteractiveHttpToken = "http-token-value",
+        };
+
+        var printed = credential.ToString();
+
+        Assert.DoesNotContain("shared-token-value", printed);
+        Assert.DoesNotContain("edge-value", printed);
+        Assert.DoesNotContain("http-token-value", printed);
+        Assert.Contains("X-Proxy-Secret", printed);
+    }
+
     private sealed class RecordingClientFactory : IGatewayClientFactory
     {
         public List<CreateCall> Calls { get; } = [];

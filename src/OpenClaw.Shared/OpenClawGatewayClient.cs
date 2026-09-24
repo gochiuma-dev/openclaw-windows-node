@@ -280,6 +280,9 @@ public partial class OpenClawGatewayClient : WebSocketClientBase, IOperatorGatew
         var hasNetworkCause = false;
         for (Exception? current = error; current is not null; current = current.InnerException)
         {
+            // An edge proxy's redirect or 401/403 must not be read as a Gateway auth failure.
+            if (current is GatewayEdgeRejectedException)
+                return GatewayErrorKind.EdgeAuth;
             if (current is System.Security.Authentication.AuthenticationException)
                 return GatewayErrorKind.Tls;
             if (current is System.Net.Http.HttpRequestException

@@ -89,6 +89,19 @@ public interface IGatewayConnectionManager : IDisposable, IAsyncDisposable
             SetupCodeOutcome.ConnectionFailed, "Native connection validation is unavailable."));
 
     Task<SetupCodeResult> ApplySetupCodeAsync(string setupCode, SshTunnelConfig? sshTunnel = null);
+
+    /// <summary>
+    /// Applies a setup code together with edge-proxy header edits for the resulting gateway. The
+    /// headers must be on the record before the first connect: behind an identity-aware proxy the
+    /// bootstrap handshake cannot reach the gateway without them. A null edit list keeps whatever
+    /// the matching record already stores. Implementations that predate edge headers fall back to
+    /// the plain overload.
+    /// </summary>
+    Task<SetupCodeResult> ApplySetupCodeAsync(
+        string setupCode,
+        SshTunnelConfig? sshTunnel,
+        IReadOnlyList<OpenClaw.Shared.GatewayEdgeHeaderEdit>? edgeHeaderEdits) =>
+        ApplySetupCodeAsync(setupCode, sshTunnel);
     Task<SetupCodeResult> ConnectWithSharedTokenAsync(string gatewayUrl, string token, SshTunnelConfig? sshTunnel = null);
 
     // ─── Operator Client Access ───

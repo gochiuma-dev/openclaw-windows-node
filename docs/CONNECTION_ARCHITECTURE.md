@@ -866,13 +866,24 @@ events without exposing token values.
 %APPDATA%\OpenClawTray\gateways\<id>\device-key-ed25519.json  - keypair + tokens
 ```
 
-Each `GatewayRecord` contains: `Id`, `Url`, `FriendlyName`, `SharedGatewayToken`, `BootstrapToken`, `LastConnected`, `SshTunnel` config, `IsLocal`, `RequiresV2Signature`, `SetupManagedDistroName`, `BrowserControlPort`, and `OperatorAuthentication`. The `IdentityDirName` property is computed from `Id`.
+Each `GatewayRecord` contains: `Id`, `Url`, `FriendlyName`, `SharedGatewayToken`, `BootstrapToken`, `LastConnected`, `SshTunnel` config, `IsLocal`, `RequiresV2Signature`, `SetupManagedDistroName`, `BrowserControlPort`, `OperatorAuthentication`, and `EdgeHeaders`. The `IdentityDirName` property is computed from `Id`.
 
 Many gateway records may be saved, but only `ActiveId` in `gateways.json` is the effective gateway. Active gateway changes must be made through `GatewayRegistry.SetActive(...)` and saved immediately by connection flows that switch or apply credentials. `SetActive(...)` raises `GatewayRegistry.Changed`, so UI and diagnostics can observe a gateway switch even before the new connection finishes. Each active gateway resolves identity from `%APPDATA%\OpenClawTray\gateways\<id>\`; old gateway events are ignored by `GatewayConnectionManager` generation + gateway-id guards after a switch.
 
 `SettingsManager` still owns general tray settings (node mode, MCP mode, SSH tunnel toggles, notifications, UI preferences). It may read legacy `Token` / `BootstrapToken` JSON fields into memory for migration, but save must not write those legacy credential fields back.
 
 `GatewayDirectConnectService` is the single transaction owner for direct-connect UI surfaces. It commits the registry and active id, applies identity changes, persists `SettingsManager`, waits for a terminal manager state, and rolls back ordinary asynchronous connection failures as well as thrown failures. When the operation replaced a live operator connection, successful rollback reconnects that previous gateway before returning the failure. The Connection page and Connection Status window only validate controls and render the result. MCP shared-token replacement keeps its device-token-preserving validation semantics, then asks this service to synchronize the committed active gateway into settings and the runtime tunnel.
+
+## Edge-proxy access headers
+
+A gateway fronted by an authenticating edge proxy (Cloudflare Access with a service token, or any reverse proxy that checks a shared secret before forwarding) answers an unauthenticated WebSocket upgrade with a redirect to its login page instead of `101 Switching Protocols`. `GatewayRecord.EdgeHeaders` carries the headers that get the connection past that edge.
+
+- **Scope.** Stored per record in `gateways.json`, beside `SharedGatewayToken`. Two gateways never share a proxy credential. They are transport-only: they never change which token `CredentialResolver` selects and never replace the device token or pairing approval.
+- **Where they are sent.** `GatewayConnectionManager` (operator client and shared-token validation client) and `NodeConnectionCoordinator` (node client) copy the record's headers onto the client through `GatewayCredential.EdgeHeaders`. `WebSocketClientBase` applies them to the upgrade and `OpenClawGatewayClient` to assistant-media requests, in both cases only over `wss://`/`https://`. A plaintext endpoint (LAN, loopback, an SSH tunnel's local forward) never receives them.
+- **Redirects.** Upgrades use a handler with `AllowAutoRedirect = false`. `ClientWebSocket` otherwise follows an upgrade redirect and re-sends every request header to the `Location`, which would hand a service token to whatever host the redirect names and move the endpoint outside the provenance checks above.
+- **Failures.** A 3xx, 401, 403, or 407 upgrade becomes `GatewayEdgeRejectedException` and `GatewayErrorKind.EdgeAuth`. The Connection page projects `RecoveryCategory.EdgeAuth` ("Blocked by an access proxy"), separating "no headers sent" from "headers rejected". `EdgeAuth` is deliberately outside the auth bucket: it must not clear tokens or route the user to re-pair. The message never contains a header name or value.
+- **Editing.** The Add/Edit gateway form's **Access headers** section (Direct and Setup code) is write-only for values: `GatewayEdgeHeaderForm` receives the stored names, never the values. Blank fields keep the stored value, typed fields replace it, and only **Remove the saved access headers** clears them. The Cloudflare Access fields expand to `CF-Access-Client-Id` and `CF-Access-Client-Secret`. `PreserveAdvancedFields` and `GatewayDirectConnectService.BuildCandidate` keep stored headers only while the endpoint stays at the same host and port, so repointing a gateway never carries the old proxy's token to a new host.
+- **Setup codes.** `ApplySetupCodeAsync(code, sshTunnel, edgeHeaderEdits)` writes the headers onto the record before the first connect, because behind an identity-aware proxy the bootstrap handshake cannot reach the gateway without them.
 
 ## Credential precedence
 

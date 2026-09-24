@@ -32,6 +32,7 @@ public sealed class GatewayClientFactory : IGatewayClientFactory
         {
             SupportsExecApprovals = SupportsExecApprovals,
             ClientIdentity = ClientIdentity,
+            EdgeHeaders = credential.EdgeHeaders,
         };
 
         return new GatewayClientLifecycleAdapter(client);

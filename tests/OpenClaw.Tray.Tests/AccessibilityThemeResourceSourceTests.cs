@@ -249,7 +249,7 @@ public sealed class AccessibilityThemeResourceSourceTests
     // Only a Stop after the save completes, on its success path, catches that probe.
     [Theory]
     [InlineData("private async Task DoDirectConnectFromAddFormAsync(", "await _gatewayDirectConnectService.ConnectAsync(", "_userIntent = UserIntent.None;")]
-    [InlineData("private async Task DoApplySetupCodeFromAddFormAsync(", "await _connectionManager.ApplySetupCodeAsync(code, sshConfig);", "if (result.Outcome == SetupCodeOutcome.Success)")]
+    [InlineData("private async Task DoApplySetupCodeFromAddFormAsync(", "await _connectionManager.ApplySetupCodeAsync(code, sshConfig, edgeHeaderForm.Edits);", "if (result.Outcome == SetupCodeOutcome.Success)")]
     public void SuccessfulAddFormSave_StopsAProbeStartedDuringTheSave(string method, string save, string success)
     {
         var body = MethodBody("ConnectionPage.xaml.cs", method);

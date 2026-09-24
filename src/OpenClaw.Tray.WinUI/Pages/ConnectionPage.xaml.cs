@@ -1191,6 +1191,7 @@ public sealed partial class ConnectionPage : Page
             RecoveryCategory.Tls => LocalizationHelper.GetString("ConnectionPage_RecoveryHeaderTls"),
             RecoveryCategory.RateLimited => LocalizationHelper.GetString("ConnectionPage_RecoveryHeaderRateLimited"),
             RecoveryCategory.Tailscale => "Check Tailscale access",
+            RecoveryCategory.EdgeAuth => "Fix the access proxy credentials:",
             RecoveryCategory.LocalPortConflict => "Resolve the local gateway port conflict:",
             _ => LocalizationHelper.GetString("ConnectionPage_RecoveryHeaderServer"),
         };
@@ -1247,6 +1248,12 @@ public sealed partial class ConnectionPage : Page
                 "Confirm Tailscale is running and signed in on this Windows PC.",
                 "Confirm this PC and the generated WSL gateway belong to the same tailnet.",
                 "Open the managed WSL gateway terminal as root and check tailscaled, Tailscale Serve, and the OpenClaw gateway service. Funnel is unsupported; remove any Funnel route. Companion keeps using WSS and never falls back to localhost.",
+            },
+            RecoveryCategory.EdgeAuth => new[]
+            {
+                "Edit this gateway and open Access headers. For Cloudflare Access, enter the service token's Client ID and Client Secret.",
+                "A redirect (HTTP 302) usually means no access headers were sent. A 401 or 403 means the proxy rejected them: check that the service token is not revoked and that an Access policy includes it.",
+                "Access headers only get the connection past the proxy. The gateway token and device approval are still required.",
             },
             RecoveryCategory.LocalPortConflict => new[]
             {
@@ -2119,6 +2126,7 @@ public sealed partial class ConnectionPage : Page
         // button and doesn't need a per-gateway form to submit.
         bool isFormMethod = (tag == "direct") || (tag == "setup");
         AddSshExpander.Visibility = isFormMethod ? Visibility.Visible : Visibility.Collapsed;
+        AddEdgeHeadersExpander.Visibility = isFormMethod ? Visibility.Visible : Visibility.Collapsed;
         AddSaveButton.Visibility = isFormMethod ? Visibility.Visible : Visibility.Collapsed;
         AddRemoteHelpLink.Visibility = isFormMethod ? Visibility.Visible : Visibility.Collapsed;
         if (!isFormMethod)
@@ -2129,6 +2137,7 @@ public sealed partial class ConnectionPage : Page
 
     private void ClearAddGatewaySshFields()
     {
+        ShowAddGatewayEdgeHeaders(stored: null);
         AddSshExpander.IsExpanded = false;
         AddSshUserBox.Text = "";
         AddSshHostBox.Text = "";
@@ -2136,6 +2145,34 @@ public sealed partial class ConnectionPage : Page
         AddSshRemotePortBox.Text = "";
         AddSshLocalPortBox.Text = "";
     }
+
+    /// <summary>
+    /// Resets the Access headers section. Values are never written back into the controls: only the
+    /// stored names reach the caption, via <see cref="GatewayEdgeHeaderForm"/>.
+    /// </summary>
+    private void ShowAddGatewayEdgeHeaders(IReadOnlyDictionary<string, string>? stored)
+    {
+        var hasStored = GatewayEdgeHeaders.Sanitize(stored).Count > 0;
+        AddEdgeCfClientIdBox.Text = "";
+        AddEdgeCfClientSecretBox.Password = "";
+        AddEdgeCustomNameBox.Text = "";
+        AddEdgeCustomValueBox.Password = "";
+        AddEdgeRemoveSavedCheck.IsChecked = false;
+        AddEdgeRemoveSavedCheck.Visibility = hasStored ? Visibility.Visible : Visibility.Collapsed;
+        AddEdgeSavedText.Text = hasStored ? GatewayEdgeHeaderForm.DescribeStored(stored) : "";
+        AddEdgeSavedText.Visibility = hasStored ? Visibility.Visible : Visibility.Collapsed;
+        AddEdgeHeadersExpander.IsExpanded = hasStored;
+    }
+
+    private GatewayEdgeHeaderFormResult ReadAddGatewayEdgeHeaderEdits(GatewayRecord? editing) =>
+        GatewayEdgeHeaderForm.BuildEdits(
+            new GatewayEdgeHeaderFormInput(
+                AddEdgeCfClientIdBox.Text,
+                AddEdgeCfClientSecretBox.Password,
+                AddEdgeCustomNameBox.Text,
+                AddEdgeCustomValueBox.Password,
+                AddEdgeRemoveSavedCheck.IsChecked == true),
+            GatewayEdgeHeaders.Sanitize(editing?.EdgeHeaders).Keys);
 
     private void OnRemoteHelpClick(object sender, RoutedEventArgs e)
     {
@@ -2664,6 +2701,7 @@ public sealed partial class ConnectionPage : Page
             AddSshRemotePortBox.Text = rec.SshTunnel.RemotePort.ToString();
             AddSshLocalPortBox.Text = rec.SshTunnel.LocalPort.ToString();
         }
+        ShowAddGatewayEdgeHeaders(rec.EdgeHeaders);
         ShowAddPane("direct");
         AddDirectItem.IsSelected = true;
         RefreshFromSnapshot(_lastSnapshot);
@@ -2871,6 +2909,7 @@ public sealed partial class ConnectionPage : Page
             AddSshRemotePortBox.Text = rec.SshTunnel.RemotePort.ToString();
             AddSshLocalPortBox.Text = rec.SshTunnel.LocalPort.ToString();
         }
+        ShowAddGatewayEdgeHeaders(rec.EdgeHeaders);
         ShowAddPane("direct");
         AddDirectItem.IsSelected = true;
         RefreshFromSnapshot(_lastSnapshot);
@@ -3060,6 +3099,14 @@ public sealed partial class ConnectionPage : Page
             return;
         }
 
+        var edgeHeaderForm = ReadAddGatewayEdgeHeaderEdits(
+            _editingGatewayId is null ? null : _gatewayRegistry?.GetById(_editingGatewayId));
+        if (edgeHeaderForm.Error is not null)
+        {
+            AddResultText.Text = edgeHeaderForm.Error;
+            return;
+        }
+
         AddSaveButton.IsEnabled = false;
         AddResultText.Text = sshConfig is null
             ? LocalizationHelper.GetString("ConnectionPage_Connecting")
@@ -3088,14 +3135,16 @@ public sealed partial class ConnectionPage : Page
                         friendly,
                         sshConfig,
                         _editingGatewayId,
-                        PreserveExistingSharedTokenWhenMissing: true)
+                        PreserveExistingSharedTokenWhenMissing: true,
+                        EdgeHeaderEdits: edgeHeaderForm.Edits)
                     : new GatewayDirectConnectRequest(
                         url,
                         submittedToken,
                         friendly,
                         sshConfig,
                         _editingGatewayId,
-                        PreserveExistingSharedTokenWhenMissing: false));
+                        PreserveExistingSharedTokenWhenMissing: false,
+                        EdgeHeaderEdits: edgeHeaderForm.Edits));
             if (result.Outcome == GatewayDirectConnectOutcome.Failed)
             {
                 AddResultText.Text = $"✗ {result.Error}";
@@ -3183,13 +3232,22 @@ public sealed partial class ConnectionPage : Page
             return;
         }
 
+        // The setup code's gateway is not known until it is decoded, so there are no stored names
+        // to remove here; typed headers are merged over whatever the matching record already holds.
+        var edgeHeaderForm = ReadAddGatewayEdgeHeaderEdits(editing: null);
+        if (edgeHeaderForm.Error is not null)
+        {
+            AddResultText.Text = edgeHeaderForm.Error;
+            return;
+        }
+
         AddSaveButton.IsEnabled = false;
         AddResultText.Text = LocalizationHelper.GetString("ConnectionPage_Applying");
         try
         {
             if (_connectionManager != null)
             {
-                var result = await _connectionManager.ApplySetupCodeAsync(code, sshConfig);
+                var result = await _connectionManager.ApplySetupCodeAsync(code, sshConfig, edgeHeaderForm.Edits);
                 AddResultText.Text = result.Outcome switch
                 {
                     SetupCodeOutcome.Success => $"✓ {string.Format(LocalizationHelper.GetString("ConnectionPage_AppliedGateway"), SanitizeUrl(result.GatewayUrl ?? ""))}",

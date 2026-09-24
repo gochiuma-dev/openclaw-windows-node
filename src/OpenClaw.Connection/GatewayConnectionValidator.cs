@@ -153,7 +153,9 @@ internal sealed class GatewayConnectionValidator(
             ephemeralOperatorCredential: ephemeralOperatorCredential,
             useBoundedBootstrapScopes: useBoundedBootstrapScopes)
         {
-            UseV2Signature = record.IsLocal || record.RequiresV2Signature || credential.IsBootstrapToken
+            UseV2Signature = record.IsLocal || record.RequiresV2Signature || credential.IsBootstrapToken,
+            // Validation crosses the same edge proxy as the real connection.
+            EdgeHeaders = GatewayEdgeHeaders.Sanitize(record.EdgeHeaders),
         };
         client.ReconnectAuthorizationAsync = _ => Task.FromResult(new ReconnectAuthorizationResult(
             false, GatewayErrorKind.Auth, "Gateway validation is one-shot."));

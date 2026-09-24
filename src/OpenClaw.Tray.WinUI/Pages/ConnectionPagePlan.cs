@@ -126,6 +126,11 @@ internal enum RecoveryCategory
     ProtocolMismatch,
     /// <summary>The installed native Gateway cannot start because its stored data needs maintenance.</summary>
     GatewayMaintenance,
+    /// <summary>
+    /// An authenticating edge proxy (Cloudflare Access and similar) stopped the upgrade before it
+    /// reached the gateway. The fix is the gateway's access headers, not its token or pairing.
+    /// </summary>
+    EdgeAuth,
 }
 
 /// <summary>
@@ -707,6 +712,27 @@ internal sealed record ConnectionPagePlan
                 RelevantGatewayId = rec?.Id,
             },
 
+            // An edge proxy answered the upgrade. Retrying cannot help until the access headers change,
+            // and the token/pairing flows would point at the wrong credential.
+            RecoveryCategory.EdgeAuth => new ConnectionPagePlan
+            {
+                Mode = ConnectionPageMode.Recovery,
+                Recovery = RecoveryCategory.EdgeAuth,
+                StripGlyph = OpenClawTray.Helpers.FluentIconCatalog.StatusErr,
+                StripAccent = ConnectionAccent.Critical,
+                StripHeadline = "Blocked by an access proxy",
+                StripSub = string.IsNullOrEmpty(err)
+                    ? "An identity-aware proxy in front of the gateway did not accept this connection."
+                    : err,
+                StripPrimaryLabel = "Retry",
+                StripPrimaryAction = ConnectionPrimaryAction.Retry,
+                RecoveryDetail = err,
+                ActiveGatewayDisplayName = name,
+                ActiveGatewayDetailLine = url,
+                ActiveGatewayHasSshTunnel = rec?.SshTunnel != null,
+                RelevantGatewayId = rec?.Id,
+            },
+
             // TLS/cleartext transport problem — steer toward wss:// or a tunnel.
             RecoveryCategory.Tls => new ConnectionPagePlan
             {
@@ -1039,6 +1065,7 @@ internal sealed record ConnectionPagePlan
             OpenClaw.Shared.GatewayErrorKind.DeviceTokenMismatch => RecoveryCategory.TokenDrift,
             OpenClaw.Shared.GatewayErrorKind.Auth => RecoveryCategory.Auth,
             OpenClaw.Shared.GatewayErrorKind.Tls => RecoveryCategory.Tls,
+            OpenClaw.Shared.GatewayErrorKind.EdgeAuth => RecoveryCategory.EdgeAuth,
             OpenClaw.Shared.GatewayErrorKind.Tunnel => RecoveryCategory.Tunnel,
             OpenClaw.Shared.GatewayErrorKind.LocalPortConflict => RecoveryCategory.LocalPortConflict,
             OpenClaw.Shared.GatewayErrorKind.ProtocolMismatch => RecoveryCategory.ProtocolMismatch,

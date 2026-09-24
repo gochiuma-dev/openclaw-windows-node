@@ -18,7 +18,9 @@ internal sealed record GatewayDirectConnectRequest(
     string? EditingGatewayId = null,
     bool PreserveExistingSharedTokenWhenMissing = false,
     string? BootstrapToken = null,
-    bool NativeSetup = false);
+    bool NativeSetup = false,
+    // Null keeps the edited record's stored edge headers; a list is merged over them.
+    IReadOnlyList<GatewayEdgeHeaderEdit>? EdgeHeaderEdits = null);
 
 internal sealed record GatewayDirectConnectResult(
     GatewayDirectConnectOutcome Outcome,
@@ -387,6 +389,15 @@ internal sealed class GatewayDirectConnectService
                     : null),
             SshTunnel = request.SshTunnel,
             LastConnected = existing?.LastConnected,
+            // Blank fields keep stored values only inside the same edge realm; after a repoint the
+            // edits start from nothing so the old proxy's token cannot reach the new host.
+            EdgeHeaders = request.EdgeHeaderEdits is null
+                ? null
+                : GatewayEdgeHeaders.Merge(
+                    GatewayEdgeHeaders.SameEdgeRealm(request.GatewayUrl, existing?.Url)
+                        ? existing?.EdgeHeaders
+                        : null,
+                    request.EdgeHeaderEdits),
         }.PreserveAdvancedFields(existing);
 
     /// <summary>

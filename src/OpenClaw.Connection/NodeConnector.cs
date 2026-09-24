@@ -104,6 +104,7 @@ public sealed class NodeConnector : INodeConnector, INodeConnectorTelemetryEvent
             identityPath,
             nodeLogger,
             bootstrapToken: credential.IsBootstrapToken ? credential.Token : null);
+        client.EdgeHeaders = credential.EdgeHeaders;
         client.HandshakeAuthorizationAsync = HandshakeAuthorizationAsync;
         client.ReconnectAuthorizationAsync = ReconnectAuthorizationAsync;
 

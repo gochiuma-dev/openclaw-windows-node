@@ -68,6 +68,14 @@ public enum GatewayErrorKind
 
     /// <summary>The Gateway wire protocol is incompatible with this client.</summary>
     ProtocolMismatch,
+
+    /// <summary>
+    /// An authenticating edge proxy (for example Cloudflare Access) redirected or rejected the
+    /// WebSocket upgrade before it reached the gateway. The fix is the gateway's access headers,
+    /// never the gateway token or pairing, so this kind must not trigger token recovery.
+    /// </summary>
+    /// <remarks>Appended last so the numeric values of existing kinds do not move.</remarks>
+    EdgeAuth,
 }
 
 /// <summary>
@@ -83,6 +91,10 @@ public static class GatewayErrorClassifier
             return GatewayErrorKind.Unknown;
 
         var e = error.ToLowerInvariant();
+
+        // Before the auth bucket: an edge proxy's 401/403 must not send the user to re-pair.
+        if (Contains(e, "edge proxy"))
+            return GatewayErrorKind.EdgeAuth;
 
         if (Contains(e, "protocol mismatch"))
             return GatewayErrorKind.ProtocolMismatch;

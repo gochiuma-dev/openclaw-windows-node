@@ -335,7 +335,9 @@ public partial class OpenClawGatewayClient : WebSocketClientBase, IOperatorGatew
 
     protected override void OnConnectionException(Exception exception)
     {
-        RaiseConnectionFailure(GatewayErrorClassifier.Classify(exception.ToString()));
+        RaiseConnectionFailure(exception is GatewayEdgeRejectedException
+            ? GatewayErrorKind.EdgeAuth
+            : GatewayErrorClassifier.Classify(exception.ToString()));
     }
 
     protected override void OnReconnectAuthorizationDenied(

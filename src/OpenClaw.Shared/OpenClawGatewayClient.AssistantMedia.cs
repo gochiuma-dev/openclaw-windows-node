@@ -229,6 +229,13 @@ public partial class OpenClawGatewayClient
     private HttpRequestMessage CreateAuthenticatedMediaRequest(Uri uri, string accept)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        // Media is fetched from the same gateway host, so it crosses the same edge proxy as the
+        // WebSocket. Same TLS-only rule; values never leave the request.
+        if (GatewayEdgeHeaders.AppliesTo(uri))
+        {
+            foreach (var (name, value) in EdgeHeaders)
+                request.Headers.TryAddWithoutValidation(name, value);
+        }
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
         var authToken = Volatile.Read(ref _assistantMediaAuthToken);
         if (!string.IsNullOrWhiteSpace(authToken))

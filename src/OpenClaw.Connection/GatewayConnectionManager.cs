@@ -566,6 +566,7 @@ public sealed class GatewayConnectionManager :
                 var clientCredential = credential with
                 {
                     InteractiveHttpToken = interactiveHttpToken,
+                    EdgeHeaders = GatewayEdgeHeaders.Sanitize(record.EdgeHeaders),
                 };
                 lifecycle = _clientFactory.Create(
                     connectUrl,
@@ -1593,7 +1594,13 @@ public sealed class GatewayConnectionManager :
         }
     }
 
-    public async Task<SetupCodeResult> ApplySetupCodeAsync(string setupCode, SshTunnelConfig? sshTunnel = null)
+    public Task<SetupCodeResult> ApplySetupCodeAsync(string setupCode, SshTunnelConfig? sshTunnel = null) =>
+        ApplySetupCodeAsync(setupCode, sshTunnel, edgeHeaderEdits: null);
+
+    public async Task<SetupCodeResult> ApplySetupCodeAsync(
+        string setupCode,
+        SshTunnelConfig? sshTunnel,
+        IReadOnlyList<GatewayEdgeHeaderEdit>? edgeHeaderEdits)
     {
         ThrowIfDisposed();
 
@@ -1626,6 +1633,9 @@ public sealed class GatewayConnectionManager :
                 SharedGatewayToken = existing?.SharedGatewayToken, // preserve existing shared token if any
                 BootstrapToken = decoded.Token ?? existing?.BootstrapToken,
                 SshTunnel = sshTunnel ?? existing?.SshTunnel,
+                EdgeHeaders = edgeHeaderEdits is null
+                    ? existing?.EdgeHeaders
+                    : GatewayEdgeHeaders.Merge(existing?.EdgeHeaders, edgeHeaderEdits),
             };
             var previousRecord = existing;
             var previousActiveId = _registry.ActiveGatewayId;
@@ -1987,7 +1997,9 @@ public sealed class GatewayConnectionManager :
             persistHandshakeDeviceTokens: false)
         {
             UseV2Signature =
-                validationRecord.IsLocal || validationRecord.RequiresV2Signature
+                validationRecord.IsLocal || validationRecord.RequiresV2Signature,
+            // Validation crosses the same edge proxy as the real connection.
+            EdgeHeaders = GatewayEdgeHeaders.Sanitize(validationRecord.EdgeHeaders),
         };
         // This is a one-shot validation client. A reconnect would reuse the strong shared token after
         // ownership may have changed; fail the validation instead and let the caller retry from a new
@@ -2324,7 +2336,8 @@ public sealed class GatewayConnectionManager :
             GatewayErrorKind.Auth or
             GatewayErrorKind.TokenDrift or
             GatewayErrorKind.DeviceTokenMismatch or
-            GatewayErrorKind.ScopeMismatch => ConnectionErrorCategory.AuthFailure,
+            GatewayErrorKind.ScopeMismatch or
+            GatewayErrorKind.EdgeAuth => ConnectionErrorCategory.AuthFailure,
             GatewayErrorKind.PairingRequired => ConnectionErrorCategory.PairingPending,
             GatewayErrorKind.PairingRejected => ConnectionErrorCategory.PairingRejected,
             GatewayErrorKind.RateLimited => ConnectionErrorCategory.RateLimited,

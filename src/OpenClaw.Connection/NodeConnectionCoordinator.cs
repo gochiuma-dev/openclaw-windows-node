@@ -632,7 +632,8 @@ internal sealed class NodeConnectionCoordinator : INodePairReconnectPort
         {
             await _nodeConnector.ConnectAsync(
                 connectUrl,
-                credential,
+                // The node socket crosses the same edge proxy as the operator socket.
+                credential with { EdgeHeaders = GatewayEdgeHeaders.Sanitize(target.Record.EdgeHeaders) },
                 target.IdentityPath,
                 target.UseV2Signature,
                 cancellationToken).ConfigureAwait(false);
@@ -1408,7 +1409,8 @@ internal sealed class NodeConnectionCoordinator : INodePairReconnectPort
             GatewayErrorKind.Auth or
             GatewayErrorKind.TokenDrift or
             GatewayErrorKind.DeviceTokenMismatch or
-            GatewayErrorKind.ScopeMismatch => ConnectionErrorCategory.AuthFailure,
+            GatewayErrorKind.ScopeMismatch or
+            GatewayErrorKind.EdgeAuth => ConnectionErrorCategory.AuthFailure,
             GatewayErrorKind.PairingRequired => ConnectionErrorCategory.PairingPending,
             GatewayErrorKind.PairingRejected => ConnectionErrorCategory.PairingRejected,
             GatewayErrorKind.RateLimited => ConnectionErrorCategory.RateLimited,

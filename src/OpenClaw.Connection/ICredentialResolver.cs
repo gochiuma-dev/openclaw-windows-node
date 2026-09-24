@@ -12,6 +12,17 @@ public sealed record GatewayCredential(string Token, bool IsBootstrapToken, stri
     public bool FallbackUsed { get; init; }
     public string? ResolutionDetail { get; init; }
     public string? InteractiveHttpToken { get; init; }
+
+    /// <summary>
+    /// Edge-proxy headers copied from the gateway record for this connection attempt. Transport
+    /// only: they ride beside the credential and never change which token is selected.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> EdgeHeaders { get; init; } =
+        OpenClaw.Shared.GatewayEdgeHeaders.Empty;
+
+    /// <summary>Redacts every secret-bearing field; the default record printer would not.</summary>
+    public override string ToString() =>
+        $"GatewayCredential {{ Source = {Source}, IsBootstrapToken = {IsBootstrapToken}, ResolutionStatus = {ResolutionStatus}, EdgeHeaders = [{string.Join(", ", EdgeHeaders.Keys)}] }}";
 }
 
 /// <summary>

@@ -22,7 +22,10 @@ public sealed class GatewayClientFactory : IGatewayClientFactory
             bootstrapPairAsNode: false,
             identityPath: identityPath,
             ignoreStoredDeviceToken: credential.IsBootstrapToken,
-            assistantMediaAuthToken: credential.InteractiveHttpToken);
+            assistantMediaAuthToken: credential.InteractiveHttpToken)
+        {
+            EdgeHeaders = credential.EdgeHeaders,
+        };
 
         return new GatewayClientLifecycleAdapter(client);
     }

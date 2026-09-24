@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Net.Http;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
@@ -110,6 +111,15 @@ public abstract class WebSocketClientBase : IDisposable
     private static readonly int[] BackoffMs = { 1000, 2000, 4000, 8000, 15000, 30000, 60000 };
     private static readonly TimeSpan DefaultConnectAttemptTimeout = TimeSpan.FromSeconds(15);
 
+    // ClientWebSocket follows upgrade redirects on its own and re-sends every request header,
+    // including edge-proxy service tokens, to whatever the Location names. An OpenClaw upgrade never
+    // legitimately redirects, and following one would move the endpoint outside the provenance
+    // checks, so upgrades go through a handler that refuses redirects. The 3xx then surfaces as
+    // GatewayEdgeRejectedException instead of an unrelated failure at the redirect target. Shared
+    // for the process lifetime like any HttpClient handler; system proxy settings still apply.
+    private static readonly HttpMessageInvoker s_upgradeInvoker =
+        new(new SocketsHttpHandler { AllowAutoRedirect = false });
+
     protected readonly string _token;
     protected readonly IOpenClawLogger _logger;
 
@@ -213,6 +223,19 @@ public abstract class WebSocketClientBase : IDisposable
     /// <summary>Maximum time allowed for one WebSocket HTTP upgrade attempt.</summary>
     protected virtual TimeSpan ConnectAttemptTimeout => DefaultConnectAttemptTimeout;
 
+    private IReadOnlyDictionary<string, string> _edgeHeaders = GatewayEdgeHeaders.Empty;
+
+    /// <summary>
+    /// Operator headers for an authenticating edge proxy in front of the gateway (for example a
+    /// Cloudflare Access service token). Sent on every upgrade over <c>wss://</c> only; a plaintext
+    /// endpoint never receives them. Values are secrets and are never logged.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> EdgeHeaders
+    {
+        get => Volatile.Read(ref _edgeHeaders);
+        set => Volatile.Write(ref _edgeHeaders, GatewayEdgeHeaders.Sanitize(value));
+    }
+
     protected WebSocketClientBase(string gatewayUrl, string token, IOpenClawLogger? logger = null)
     {
         if (string.IsNullOrEmpty(gatewayUrl))
@@ -272,6 +295,17 @@ public abstract class WebSocketClientBase : IDisposable
             var originScheme = uri.Scheme == "wss" ? "https" : "http";
             var origin = $"{originScheme}://{uri.Host}:{uri.Port}";
             ws.Options.SetRequestHeader("Origin", origin);
+            // Keep the upgrade's HTTP status so an edge proxy's redirect or rejection can be told
+            // apart from a broken gateway after ConnectAsync throws.
+            ws.Options.CollectHttpResponseDetails = true;
+
+            // Applied before the URL user-info credential so that credential keeps ownership of
+            // Authorization. Only names are ever logged.
+            var edgeHeaders = GatewayEdgeHeaders.AppliesTo(uri) ? EdgeHeaders : GatewayEdgeHeaders.Empty;
+            foreach (var (name, value) in edgeHeaders)
+                ws.Options.SetRequestHeader(name, value);
+            if (edgeHeaders.Count > 0)
+                _logger.Debug($"{ClientRole} upgrade carries {edgeHeaders.Count} edge header(s): {string.Join(", ", edgeHeaders.Keys)}");
 
             if (!string.IsNullOrEmpty(_credentials))
             {
@@ -287,7 +321,7 @@ public abstract class WebSocketClientBase : IDisposable
             connectCancellation.CancelAfter(connectTimeout);
             try
             {
-                await ws.ConnectAsync(uri, connectCancellation.Token);
+                await ws.ConnectAsync(uri, s_upgradeInvoker, connectCancellation.Token);
             }
             catch (OperationCanceledException ex) when (
                 !_cts.Token.IsCancellationRequested &&
@@ -343,8 +377,10 @@ public abstract class WebSocketClientBase : IDisposable
             _logger.Debug($"{ClientRole} connect aborted after dispose");
             return null;
         }
-        catch (Exception ex)
+        catch (Exception caught)
         {
+            // Read the upgrade status before the socket is disposed below.
+            var ex = TranslateUpgradeFailure(ws, caught);
             if (ws != null && !IsCurrentConnection(ws, connectGeneration))
             {
                 DisposeStaleSocket(ws);
@@ -370,6 +406,35 @@ public abstract class WebSocketClientBase : IDisposable
             }
             return ws is null ? null : (ws, connectGeneration);
         }
+    }
+
+    /// <summary>
+    /// Turns an upgrade that an edge proxy answered with a redirect or an authentication rejection
+    /// into <see cref="GatewayEdgeRejectedException"/>. Any other failure passes through unchanged.
+    /// </summary>
+    internal Exception TranslateUpgradeFailure(ClientWebSocket? ws, Exception exception)
+    {
+        if (exception is not WebSocketException)
+            return exception;
+
+        int statusCode;
+        try
+        {
+            statusCode = (int)(ws?.HttpStatusCode ?? 0);
+        }
+        catch (ObjectDisposedException)
+        {
+            return exception;
+        }
+
+        if (!GatewayEdgeRejectedException.IsEdgeRejectionStatus(statusCode))
+            return exception;
+
+        var sentEdgeHeaders =
+            Uri.TryCreate(_gatewayUrl, UriKind.Absolute, out var endpoint) &&
+            GatewayEdgeHeaders.AppliesTo(endpoint) &&
+            EdgeHeaders.Count > 0;
+        return new GatewayEdgeRejectedException(statusCode, sentEdgeHeaders, exception);
     }
 
     /// <summary>

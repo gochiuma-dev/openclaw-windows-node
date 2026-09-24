@@ -99,6 +99,16 @@ public class WindowsNodeClient : WebSocketClientBase
     {
         ConnectionFailure?.Invoke(this, authorization.FailureKind);
     }
+
+    /// <summary>
+    /// Only an edge-proxy rejection is typed here. Other transport failures keep their existing
+    /// untyped path so node reconnect behavior does not change.
+    /// </summary>
+    protected override void OnConnectionException(Exception exception)
+    {
+        if (exception is GatewayEdgeRejectedException)
+            ConnectionFailure?.Invoke(this, GatewayErrorKind.EdgeAuth);
+    }
     
     public new bool IsConnected => _isConnected;
     public string? NodeId => _nodeId;

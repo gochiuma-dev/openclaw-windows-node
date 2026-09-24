@@ -1198,6 +1198,76 @@
                         </StackPanel>
                     </Expander>
 
+                    <!-- Per-gateway edge-proxy access headers (Cloudflare Access and similar),
+                         saved with the gateway record. Values are write-only: the form is told
+                         which names are stored, never the values. Shared by Direct and Setup code
+                         because a setup code for a proxied gateway needs them before it can pair. -->
+                    <Expander x:Name="AddEdgeHeadersExpander"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch"
+                              IsExpanded="False"
+                              AutomationProperties.AutomationId="AddEdgeHeaders">
+                        <Expander.Header>
+                            <TextBlock Text="Access headers (optional)"
+                                       FontSize="13" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </Expander.Header>
+                        <StackPanel Spacing="8" Padding="4">
+                            <TextBlock Text="Needed only when an identity-aware proxy such as Cloudflare Access protects this gateway. Sent over wss:// only. They get the connection past the proxy and do not replace the gateway token or device approval."
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock x:Name="AddEdgeSavedText"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="AddEdgeSaved"/>
+                            <TextBlock Text="Cloudflare Access service token"
+                                       FontWeight="SemiBold"/>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         x:Name="AddEdgeCfClientIdBox"
+                                         Header="Client ID"
+                                         PlaceholderText="xxxxxxxx.access"
+                                         AutomationProperties.AutomationId="AddEdgeCfClientId"/>
+                                <PasswordBox Grid.Column="1"
+                                             x:Name="AddEdgeCfClientSecretBox"
+                                             Header="Client Secret"
+                                             AutomationProperties.AutomationId="AddEdgeCfClientSecret"/>
+                            </Grid>
+                            <TextBlock Text="Sent as the CF-Access-Client-Id and CF-Access-Client-Secret headers."
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="Custom header"
+                                       FontWeight="SemiBold"/>
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         x:Name="AddEdgeCustomNameBox"
+                                         Header="Header name"
+                                         PlaceholderText="X-Proxy-Secret"
+                                         AutomationProperties.AutomationId="AddEdgeCustomName"/>
+                                <PasswordBox Grid.Column="1"
+                                             x:Name="AddEdgeCustomValueBox"
+                                             Header="Header value"
+                                             AutomationProperties.AutomationId="AddEdgeCustomValue"/>
+                            </Grid>
+                            <CheckBox x:Name="AddEdgeRemoveSavedCheck"
+                                      Content="Remove the saved access headers"
+                                      Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="AddEdgeRemoveSaved"/>
+                        </StackPanel>
+                    </Expander>
+
                     <!-- Add result line -->
                     <TextBlock x:Name="AddResultText"
                                Style="{StaticResource CaptionTextBlockStyle}"

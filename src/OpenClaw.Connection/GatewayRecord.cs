@@ -45,6 +45,19 @@ public sealed record GatewayRecord
     public int? BrowserControlPort { get; init; }
 
     /// <summary>
+    /// Headers for an authenticating edge proxy in front of this gateway, such as a Cloudflare
+    /// Access service token. Scoped to this record so two gateways never share a proxy credential.
+    /// Sent only over <c>wss://</c>/<c>https://</c>. They get the connection past the edge and do not
+    /// replace <see cref="SharedGatewayToken"/>, device tokens, or pairing approval.
+    /// </summary>
+    /// <remarks>
+    /// Stored beside <see cref="SharedGatewayToken"/> in <c>gateways.json</c>, the registry's
+    /// existing credential store. Values are secrets: surface only the names. Null means "not
+    /// specified" and lets an edit keep the stored set; an empty set means "none".
+    /// </remarks>
+    public IReadOnlyDictionary<string, string>? EdgeHeaders { get; init; }
+
+    /// <summary>
     /// Identity directory name, deterministically derived from Id.
     /// GUIDs are path-safe and guarantee uniqueness even if URLs change.
     /// </summary>
@@ -76,7 +89,17 @@ public static class GatewayRecordEditing
         if (existing is null)
             return rebuilt;
 
-        var result = rebuilt with { BrowserControlPort = rebuilt.BrowserControlPort ?? existing.BrowserControlPort };
+        var result = rebuilt with
+        {
+            BrowserControlPort = rebuilt.BrowserControlPort ?? existing.BrowserControlPort,
+            // Forms that do not expose edge headers leave them null; that must not drop a stored
+            // service token and silently lock the gateway behind its proxy again. The token follows
+            // only while the endpoint stays behind the same edge (same host and port).
+            EdgeHeaders = rebuilt.EdgeHeaders ??
+                (OpenClaw.Shared.GatewayEdgeHeaders.SameEdgeRealm(rebuilt.Url, existing.Url)
+                    ? existing.EdgeHeaders
+                    : null),
+        };
 
         var stillSameManagedEndpoint = AreEquivalentManagedEndpoints(rebuilt.Url, existing.Url);
         var existingManagedDistroName = ResolveManagedDistroName(existing);
